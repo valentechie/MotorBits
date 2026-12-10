@@ -50,7 +50,7 @@ void not_detected() {
 
 void loop() {
   switch(my_state) {
-    case WAIT_ESP32:
+    case WAIT_ESP32: {
         String sendBuff;
 
         // To make this code works, remember that the switch S1 should be set to "CAM"
@@ -70,27 +70,36 @@ void loop() {
 
           }
         }
-        Serial.print("Starting the race");
+        delay(500);
         my_state = LINE_FINDING;
       break;
+    }
     
     case LINE_FINDING:
+      {
         int s_r = analogRead(PIN_ITR20001_RIGHT);
         int s_l = analogRead(PIN_ITR20001_LEFT);
         int s_m = analogRead(PIN_ITR20001_MIDDLE);
 
-        Serial.print("L:");
-        Serial.print(s_l);
-        Serial.print("\tM:");
-        Serial.print(s_m);
-        Serial.print("\tR:");
-        Serial.println(s_r);
+        if (s_m >= 950) {
+          Serial.print("{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"START_LAP\"}");
+          my_state = NAVIGATION;
+        } else if (s_r >= 200 && s_m >= 900) {
+          my_state = NAVIGATION;
+        } else if (s_l >= 200 && s_l >= 900){
+          my_state = NAVIGATION;
+        }
+
+        // RECUPERAR LA LINEA
+
+        delay(500);
       break;
+      }
 
     case NAVIGATION:
-      // Bucle para ver hacia qué lado se puede mover
+      {// Bucle para ver hacia qué lado se puede mover
       
-      break;
+      break;}
   }
 
 }
