@@ -6,6 +6,12 @@
 #include "Arduino.h"
 #include "FastLED.h"
 
+enum states {
+    WAIT_ESP32,
+    LINE_FINDING,
+    NAVIGATION
+};
+
 // Led RGB
 #define PIN_RGBLED 4
 #define NUM_LEDS 1

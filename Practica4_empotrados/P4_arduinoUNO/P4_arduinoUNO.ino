@@ -1,5 +1,7 @@
 #include "config.h"
 
+states my_state = WAIT_ESP32;
+
 void setup() {
   Serial.begin(9600);
 
@@ -47,40 +49,44 @@ void not_detected() {
 }
 
 void loop() {
-  //leemos sensor infra-rojo
-  /*
-  int s_r = analogRead(PIN_ITR20001_RIGHT);
-  int s_l = analogRead(PIN_ITR20001_LEFT);
-  int s_m = analogRead(PIN_ITR20001_MIDDLE);
+  switch(my_state) {
+    case WAIT_ESP32:
+        String sendBuff;
 
-  Serial.print("L:");
-  Serial.print(s_l);
-  Serial.print("\tM:");
-  Serial.print(s_m);
-  Serial.print("\tR:");
-  Serial.println(s_r);
-  */
+        // To make this code works, remember that the switch S1 should be set to "CAM"
+        while(1) {
 
-  // Generamos el pulso en el trigger
-  /*
-  digitalWrite(TRIG_PIN, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(TRIG_PIN, LOW);
+          if (Serial.available()) {
 
-  float duration = pulseIn(ECHO_PIN, HIGH); 
-  float distance = (duration * V_SOUND_AIR) / 2.0;
+            char c = Serial.read();
+            sendBuff += c;
+            
+            if (c == '}')  {            
+              Serial.print("Received data in serial port from ESP32: ");
+              Serial.println(sendBuff);
 
-  Serial.println(distance);
-  */
+              sendBuff = "";
+              break;
+            } 
 
-  // funcionamiento motores
-  /*
-  digitalWrite(PIN_Motor_AIN_1, LOW);
-  analogWrite(PIN_Motor_PWMA, 100);
-  digitalWrite(PIN_Motor_BIN_1, LOW);
-  analogWrite(PIN_Motor_PWMB, 0);
-  */
+          }
+        }
+        Serial.print("Starting the race");
+        my_state = LINE_FINDING;
+      break;
+    
+    case LINE_FINDING:
+        int s_r = analogRead(PIN_ITR20001_RIGHT);
+        int s_l = analogRead(PIN_ITR20001_LEFT);
+        int s_m = analogRead(PIN_ITR20001_MIDDLE);
 
-  //delay(150);
+        Serial.print("L:");
+        Serial.print(s_l);
+        Serial.print("\tM:");
+        Serial.print(s_m);
+        Serial.print("\tR:");
+        Serial.println(s_r);
+      break;
+  }
 
 }
