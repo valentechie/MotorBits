@@ -57,11 +57,10 @@ void loop() {
         while(1) {
 
           if (Serial.available()) {
-
             char c = Serial.read();
             sendBuff += c;
             
-            if (c == '}')  {            
+            if (c == '}')  {
               Serial.print("Received data in serial port from ESP32: ");
               Serial.println(sendBuff);
 
