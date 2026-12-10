@@ -86,6 +86,11 @@ void loop() {
         Serial.print("\tR:");
         Serial.println(s_r);
       break;
+
+    case NAVIGATION:
+      // Bucle para ver hacia qué lado se puede mover
+      
+      break;
   }
 
 }
