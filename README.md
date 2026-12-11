@@ -22,3 +22,14 @@ mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/12/
 4. Cambio el switch para que apunte al CAM y pulso reset en Arduino
 
 5. Pongo el coche en la cinta 
+
+---
+
+## Calibración sensores IR
+| Posición            | Izq | Medio | Der |
+|---------------------|-----|-------|-----|
+| Centrado en línea   | 39  | 955   | 40  |
+| Línea bajo izq.     | 957 | 43    | 41  |
+| Línea bajo der.     | 39  | 41    | 967 |
+| Todo blanco         | 40  | 42    | 40  |
+Umbral: 500 (mitad entre blanco ~40 y negro ~960)
