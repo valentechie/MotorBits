@@ -45,4 +45,7 @@ const float V_SOUND_AIR = 0.0343;
 // PIN_Motor_PWMB: Analog output [0-255]. It provides speed.
 #define PIN_Motor_PWMB 6
 
+// sensor IR
+#define LINE_THRESHOLD 500
+
 #endif
