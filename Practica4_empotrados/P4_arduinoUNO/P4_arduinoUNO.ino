@@ -32,6 +32,31 @@ void setup() {
 
 }
 
+// mandamos al ESP32 {ACCION} o {ACCION:valor}
+// el ESP32 monta el JSON y lo publica por MQTT
+void send_esp(const char* action) {
+  Serial.print('{');
+  Serial.print(action);
+  Serial.print('}');
+}
+
+void send_esp(const char* action, long value) {
+  Serial.print('{');
+  Serial.print(action);
+  Serial.print(':');
+  Serial.print(value);
+  Serial.print('}');
+}
+
+// para VISIBLE_LINE, porcentaje con 2 decimales -> {VISIBLE_LINE:90.00}
+void send_esp_float(const char* action, float value) {
+  Serial.print('{');
+  Serial.print(action);
+  Serial.print(':');
+  Serial.print(value, 2);
+  Serial.print('}');
+}
+
 uint32_t Color(uint8_t r, uint8_t g, uint8_t b) {
   return (((uint32_t)r << 16) | ((uint32_t)g << 8) | b);
 }
@@ -61,12 +86,12 @@ void loop() {
             sendBuff += c;
             
             if (c == '}')  {
-              Serial.print("Received data in serial port from ESP32: ");
-              Serial.println(sendBuff);
-
+              if (sendBuff == '{START}') {
+                send_esp("OK"); // le avisamos para que deje de mandar {START}
+                break;
+              }
               sendBuff = "";
-              break;
-            } 
+            }
 
           }
         }
@@ -82,11 +107,11 @@ void loop() {
         int s_m = analogRead(PIN_ITR20001_MIDDLE);
 
         if (s_m >= 950) {
-          Serial.print("{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"START_LAP\"}");
+          send_esp("START_LAP");
           my_state = NAVIGATION;
         } else if (s_r >= 200 && s_m >= 900) {
           my_state = NAVIGATION;
-        } else if (s_l >= 200 && s_l >= 900){
+        } else if (s_l >= 200 && s_m >= 900){
           my_state = NAVIGATION;
         }
 
