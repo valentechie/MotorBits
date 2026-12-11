@@ -73,6 +73,20 @@ void not_detected() {
   FastLED.showColor(Color(r, g, b));
 }
 
+// true si alguno de los tres sensores ve la linea
+bool sees_line(int s_l, int s_m, int s_r) {
+  return s_l >= LINE_THRESHOLD || s_m >= LINE_THRESHOLD || s_r >= LINE_THRESHOLD;
+}
+
+// el led se pone verde si ve la linea
+void update_led(bool line) {
+  if (line) {
+    detected_green();
+  } else {
+    not_detected();
+  }
+}
+
 void loop() {
   switch(my_state) {
     case WAIT_ESP32: {
@@ -86,7 +100,7 @@ void loop() {
             sendBuff += c;
             
             if (c == '}')  {
-              if (sendBuff == '{START}') {
+              if (sendBuff == "{START}") {
                 send_esp("OK"); // le avisamos para que deje de mandar {START}
                 break;
               }
@@ -100,11 +114,14 @@ void loop() {
       break;
     }
     
-    case LINE_FINDING:
-      {
-        int s_r = analogRead(PIN_ITR20001_RIGHT);
+    case LINE_FINDING: {
         int s_l = analogRead(PIN_ITR20001_LEFT);
         int s_m = analogRead(PIN_ITR20001_MIDDLE);
+        int s_r = analogRead(PIN_ITR20001_RIGHT);
+        
+
+        bool line = sees_line(s_l, s_m, s_r);
+        update_led(line);
 
         if (s_m >= 950) {
           send_esp("START_LAP");
@@ -114,17 +131,21 @@ void loop() {
         } else if (s_l >= 200 && s_m >= 900){
           my_state = NAVIGATION;
         }
-
-        // RECUPERAR LA LINEA
-
+        
         delay(500);
       break;
       }
 
-    case NAVIGATION:
-      {// Bucle para ver hacia qué lado se puede mover
+    case NAVIGATION: {
+      // Bucle para ver hacia qué lado se puede mover
+        int s_r = analogRead(PIN_ITR20001_RIGHT);
+        int s_l = analogRead(PIN_ITR20001_LEFT);
+        int s_m = analogRead(PIN_ITR20001_MIDDLE);
+
+        update_led(sees_line(s_l, s_m, s_r));
       
-      break;}
+      break;
+    }
   }
 
 }
