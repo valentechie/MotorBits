@@ -8,7 +8,7 @@
 #define RXD2 33
 #define TXD2 4
 
-const char* ssid = HOME_SSID; // Aquí por mientras le pongo mi wifi de casa, luego cambio por "eduroam"
+const char* ssid = "eduroam"; // para probar en casa: ssid = HOME_SSID y cambiar el WiFi.begin de abajo
 
 const char* MQTT_SERVER = "193.147.79.117";
 const int   MQTT_PORT   = 21883;
@@ -43,9 +43,9 @@ void connect_wifi() {
   Serial.println(ssid);
   WiFi.disconnect(true);
 
-  // Aquí igual, por mientras uso wifi de casa
-  // WiFi.begin(ssid, WPA2_AUTH_PEAP, EAP_IDENTITY, EAP_USERNAME, EAP_PASSWORD);
-  WiFi.begin(ssid, HOME_PASS);
+  // eduroam (WPA2-Enterprise). En casa: comentar esta línea y descomentar la de HOME_PASS
+  WiFi.begin(ssid, WPA2_AUTH_PEAP, EAP_IDENTITY, EAP_USERNAME, EAP_PASSWORD);
+  //WiFi.begin(ssid, HOME_PASS);
 
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
