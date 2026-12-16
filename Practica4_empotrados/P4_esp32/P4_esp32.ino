@@ -119,7 +119,7 @@ void handle_arduino_message(const String& msg) {
   }
 
   if (action == "ACK") {
-    // el Arduino ha contestado al {START}, dejamos de mandarlo
+    // el Arduino ha contestado al {READY}
     arduinoReady = true;
     Serial.println(F("Arduino ready"));
 
@@ -150,9 +150,13 @@ void handle_arduino_message(const String& msg) {
       publish_action(action);
     }
 
-  } else {
-    // INIT_LINE_SEARCH, STOP_LINE_SEARCH
+  } else if (action == "INIT_LINE_SEARCH" || action == "STOP_LINE_SEARCH") {
     publish_action(action);
+
+  } else {
+    // cualquier otra cosa (ruido, eco...) NO se publica en MQTT
+    Serial.print(F("Ignorado del Arduino: "));
+    Serial.println(msg);
   }
 }
 
@@ -214,9 +218,10 @@ void loop() {
     connect_mqtt();
   }
 
-  // Hasta que el Arduino conteste, le mandamos la señal de arranque cada 2 s
+  // Mientras no haya vuelta en marcha, mandamos {READY} cada 2 s
+  // (si reseteamos el Arduino, vuelve a arrancar sin resetear el ESP32)
   // (solo llegamos aquí con WiFi y MQTT conectados)
-  if (!arduinoReady && millis() - lastHandshake > 2000) {
+  if (!lapRunning && millis() - lastHandshake > 2000) {
     Serial2.print("{READY}");
     Serial.println(F("Start message sent to Arduino"));
     lastHandshake = millis();

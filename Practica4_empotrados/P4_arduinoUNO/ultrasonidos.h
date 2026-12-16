@@ -2,8 +2,12 @@
 #define ULTRASONIDOS_H
 
 #include "config.h"
+#include <Arduino_FreeRTOS.h>
 
+// Devuelve la distancia
 float measure_distance() {
+  vTaskSuspendAll();
+
   // Generamos el pulso en el trigger
   digitalWrite(TRIG_PIN, LOW);
   delayMicroseconds(2);
@@ -11,28 +15,11 @@ float measure_distance() {
   delayMicroseconds(10);
   digitalWrite(TRIG_PIN, LOW);
 
-  float duration = pulseIn(ECHO_PIN, HIGH, 3000);  // timeout: unos 50 cm
+  unsigned long duration = pulseIn(ECHO_PIN, HIGH, ECHO_TIMEOUT_US);
+
+  xTaskResumeAll();
+
   return (duration * V_SOUND_AIR) / 2.0;
-}
-
-// Mide cada OBSTACLE_PERIOD ms y confirma con varias lecturas seguidas
-bool obstacle_detected() {
-  if (millis() - last_obstacle_check < OBSTACLE_PERIOD) {
-    return false;
-  }
-  last_obstacle_check = millis();
-
-  float distance = measure_distance();
-
-  // distance == 0 significa "sin eco": no es un obstáculo
-  if (distance > 0 && distance <= STOP_DISTANCE) {
-    obstacle_hits++;
-    obstacle_distance = distance;
-  } else {
-    obstacle_hits = 0;
-  }
-
-  return obstacle_hits >= OBSTACLE_CONFIRM;
 }
 
 #endif
