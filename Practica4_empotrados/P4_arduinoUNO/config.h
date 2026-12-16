@@ -20,20 +20,24 @@ enum states {
 #define NUM_LEDS 1
 CRGB leds[NUM_LEDS];
 
+static bool led_green = false;
+static bool led_init = false;
+
 // Ultrasonidos
 #define TRIG_PIN 13
 #define ECHO_PIN 12
-#define STOP_DISTANCE 15
+#define ECHO_TIMEOUT_US 4000 // si no vuelve el eco en 4 ms -> nada delante (unos 68 cm)
 const float V_SOUND_AIR = 0.0343;
 
-// obstáculo
-float obstacle_distance = 0; // distancia con la que detectamos el obstáculo (respaldo)
-unsigned long last_obstacle_check = 0;
-uint8_t obstacle_hits = 0;
+#define SLOW_DISTANCE 40 // empieza a frenar
+#define STOP_DISTANCE 10 // a esta distancia mandamos parar
+#define V_MIN 100 // velocidad mínima al frenar
+#define OBSTACLE_CONFIRM 2 // lecturas seguidas para confirmar obstáculo
+#define STOP_SETTLE 150 // ms que esperamos tras frenar antes de medir la distancia final
+#define NO_OBSTACLE 255 // valor de front_cm cuando no hay nada delante
+
+float obstacle_distance = 0; // distancia final medida con el coche parado
 unsigned long stop_time = 0;
-#define OBSTACLE_PERIOD 40 // ms entre medidas del ultrasonido mientras navegamos
-#define OBSTACLE_CONFIRM 2 // lecturas seguidas por debajo de STOP_DISTANCE para confirmar el obstáculo
-#define STOP_SETTLE 100 // ms que esperamos tras frenar antes de medir la distancia final
 
 // Sensor infra-rojo
 #define PIN_ITR20001_LEFT   A2
@@ -41,9 +45,6 @@ unsigned long stop_time = 0;
 #define PIN_ITR20001_RIGHT  A0
 
 // Motores
-// Enable/Disable motor control.
-//  HIGH: motor control enabled
-//  LOW: motor control disabled
 #define PIN_Motor_STBY 3
 
 // Group A Motors (Right Side)
@@ -60,33 +61,25 @@ unsigned long stop_time = 0;
 
 float s_l, s_m, s_r; // valores del sensor infra-rojo
 
-#define KP 50
-#define KI 0
-#define KD 1
-#define INTEGRAL_LIMIT 1.0 // límite de la integral (anti-windup)
-float integral = 0.0;
+#define KP 120.0
+#define KD 0.0
 float error_before = 0;
 float last_error = 0; // lo usamos para saber el ultimo giro
-float dt = 0.0;
 
 // sensor IR
-// Pérdida de línea
-bool lineLostSent = false;
+// pérdida de línea
 bool line_missing = false;
 unsigned long lostSince = 0;
-unsigned long search_start = 0;
-// estos parámetros hay que calibrarlos
-#define MAX_TIME 5000 // ms máximos para recuperar la línea (cuentan desde el primer fallo)
-#define LINE_TOLERANCE 200 // ms sin ver la línea antes de declarar LINE_LOST (AJUSTAR con pruebas)
-#define SEARCH_SPEED 80 // PWM del giro de búsqueda (mínimo que mueva el coche + margen)
-#define SEARCH_T1 700 // ms girando hacia el último lado; luego 2*T1 hacia el contrario 
+#define LINE_TOLERANCE 150 // ms sin línea antes de LINE_LOST
+#define MAX_TIME 5000 // ms máximos buscando, luego paramos
+#define SEARCH_SPEED 110 // velocidad del giro de búsqueda
 
-#define LINE_THRESHOLD 250
+#define LINE_THRESHOLD 500
 int floor_l = 40;
-int line_l = 500;
+int line_l = 957;
 int floor_m = 40;
-int line_m = 500;
+int line_m = 955;
 int floor_r = 40;
-int line_r = 500;
+int line_r = 967;
 
 #endif

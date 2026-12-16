@@ -19,4 +19,17 @@ void not_detected() {
   FastLED.showColor(Color(r, g, b));
 }
 
+// de esta forma evitamos estar cmabiando constantemente
+void set_led(bool seen) {
+  if (led_init && seen == led_green) return;   // sin cambios, no tocamos el LED
+  led_init = true;
+  led_green = seen;
+
+  if (seen) {
+    detected_green();
+  } else {
+    not_detected();
+  }
+}
+
 #endif

@@ -2,7 +2,7 @@
 #include "Adafruit_MQTT.h"
 #include "Adafruit_MQTT_Client.h"
 #include "credentials.h"
-#include "esp_wpa2.h"
+#include "esp_eap_client.h" // Use esp_eap_client.h instead,esp_wpa2.h
 
 // Pines de Serial2 (comunicación con el Arduino UNO)
 #define RXD2 33
@@ -118,7 +118,7 @@ void handle_arduino_message(const String& msg) {
     value = msg.substring(sep + 1);
   }
 
-  if (action == "OK") {
+  if (action == "ACK") {
     // el Arduino ha contestado al {START}, dejamos de mandarlo
     arduinoReady = true;
     Serial.println(F("Arduino ready"));
@@ -217,7 +217,7 @@ void loop() {
   // Hasta que el Arduino conteste, le mandamos la señal de arranque cada 2 s
   // (solo llegamos aquí con WiFi y MQTT conectados)
   if (!arduinoReady && millis() - lastHandshake > 2000) {
-    Serial2.print("{START}");
+    Serial2.print("{READY}");
     Serial.println(F("Start message sent to Arduino"));
     lastHandshake = millis();
   }
