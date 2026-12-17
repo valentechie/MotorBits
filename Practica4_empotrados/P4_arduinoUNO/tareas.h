@@ -20,7 +20,7 @@ unsigned long total_detections = 0;
 unsigned long line_detections = 0;
 
 // velocidad base
-float v = 255;
+float v = 220;
 
 // Eventos que recibe la tarea de navegación
 enum EventType {
@@ -200,6 +200,9 @@ static void TaskNavigation(void* pvParameters) {
                 }
               }
 
+              // en recta no corregimos errores pequeños: ruedas iguales = máxima velocidad
+              if (error > -0.12 && error < 0.12) error = 0.0;
+
               // controlador PD (periodo fijo de 16 ms, no hace falta dt)
               float derivative = 0.0;
               if (!pid_reset) {
@@ -212,17 +215,6 @@ static void TaskNavigation(void* pvParameters) {
               pid_reset = false;
 
               float v_now = v;
-
-              // en curva bajamos la velocidad: cuanto más lejos está la línea del centro, más lento
-              //v_now = v - V_CURVE * fabs(error);
-              // en curva frenamos de golpe, pero al salir aceleramos poco a poco
-              float v_target = v - V_CURVE * fabs(error);
-              if (v_target < v_filtered) {
-                v_filtered = v_target;
-              } else {
-                v_filtered = min(v_filtered + V_RECOVER, v_target);
-              }
-              v_now = v_filtered;
 
               // Si hay un obstáculo cerca bajamos la velocidad poco a poco,
               // así al llegar a STOP_DISTANCE el coche frena en pocos cm

@@ -29,9 +29,9 @@ static bool led_init = false;
 #define ECHO_TIMEOUT_US 4000 // si no vuelve el eco en 4 ms -> nada delante (unos 68 cm)
 const float V_SOUND_AIR = 0.0343;
 
-#define SLOW_DISTANCE 70 // empieza a frenar
-#define STOP_DISTANCE 40 // a esta distancia mandamos parar
-#define V_MIN 100 // velocidad mínima al frenar
+#define SLOW_DISTANCE 35 // empieza a frenar
+#define STOP_DISTANCE 16 // a esta distancia mandamos parar
+#define V_MIN 80 // velocidad mínima al frenar
 #define OBSTACLE_CONFIRM 2 // lecturas seguidas para confirmar obstáculo
 #define STOP_SETTLE 150 // ms que esperamos tras frenar antes de medir la distancia final
 #define NO_OBSTACLE 255 // valor de front_cm cuando no hay nada delante
@@ -61,8 +61,8 @@ unsigned long stop_time = 0;
 
 float s_l, s_m, s_r; // valores del sensor infra-rojo
 
-#define KP 180.0
-#define KD 400.0
+#define KP 190.0
+#define KD 350.0
 float error_before = 0;
 float last_error = 0; // lo usamos para saber el ultimo giro
 
@@ -70,13 +70,9 @@ float last_error = 0; // lo usamos para saber el ultimo giro
 // pérdida de línea
 bool line_missing = false;
 unsigned long lostSince = 0;
-#define LINE_TOLERANCE 150 // ms sin línea antes de LINE_LOST
+#define LINE_TOLERANCE 300 // ms sin línea antes de LINE_LOST
 #define MAX_TIME 5000 // ms máximos buscando, luego paramos
 #define SEARCH_SPEED 110 // velocidad del giro de búsqueda
-#define V_CURVE 80 // velocidad que restamos con el error máximo
-
-#define V_RECOVER 4 // PWM que recupera cada 16 ms al salir de una curva
-float v_filtered = 255; // velocidad con la rampa de salida de curva
 
 #define LINE_THRESHOLD 500
 int floor_l = 40;
