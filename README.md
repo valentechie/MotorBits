@@ -1,3 +1,4 @@
+<img width="1116" height="406" alt="mosquito" src="https://github.com/user-attachments/assets/a7f3bc5a-106d-41cb-a6aa-d613109a2ee1" />
 # Follow Line 
 
 Robot sigue-líneas con Arduino UNO + ESP32-CAM. El Arduino controla sensores y motores, el ESP32 se encarga del WiFi y de publicar los mensajes por MQTT. Se comunican por puerto serie.
