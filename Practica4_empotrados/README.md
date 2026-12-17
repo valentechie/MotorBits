@@ -84,9 +84,9 @@ El término proporcional corrige según lo desviado que está el robot, y el der
 
 | Parámetro | Valor final | Motivo |
 | --- | --- | --- |
-| Velocidad base | - | - |
-| KP | - | - |
-| KD | - | - |
+| Velocidad base | 220 | - |
+| KP | 170 | - |
+| KD | 350 | - |
 | Umbral left | - | - |
 | Umbral right | - | - |
 | Umbral center | - | - |
