@@ -1,17 +1,13 @@
-<h1 align="center">Memoria P4 FollowLine</h1> 
-<h3 align="center">Equipo [12] · MotorBits · Nerea García Beltrán · Valentina Greyz Arminta García · SETR 2026</h3> 
+# FollowLine
+Equipo 12 · MotorBits · Nerea García Beltrán & Valentina Arminta 
 
-<p align="center">  
-<img width="480" height="270" alt="image" src="https://github.com/user-attachments/assets/a83688dc-acc6-4317-8891-04aedff599ba" />
-</p>
-
-# 1. Introducción
+## Introducción
 
 El objetivo de la práctica es que un robot con Arduino UNO y ESP32-CAM siga la línea del circuito lo más rápido posible, detecte el obstáculo final y comunique su estado por MQTT.
 
 Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la línea con un control PD y tres tareas de FreeRTOS, mientras el ESP32 gestiona el WiFi y la publicación por MQTT. El robot recupera la línea si la pierde y se detiene ante el obstáculo final.
 
-# 2. Hardware y montaje
+## Hardware y montaje
 
 | Componente | Función | Pines |
 | --- | --- | --- |
@@ -26,7 +22,7 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 
 (Foto del robot montado)
 
-# 3. Arquitectura del software
+## Arquitectura del software
 
 A continuación se muestra la estructura de nuestro proyecto:
 ```
@@ -52,7 +48,7 @@ El comportamiento del robot se organiza en la siguiente máquina de estados:
     <img src="esquema.png" width="480" alt="Esquema práctica">
 </p>
 
-### 📝 Tareas de FreeRTOS
+### Tareas de FreeRTOS
 
 | Tarea | Qué hace | Periodo | Prioridad |
 | --- | --- | --- | --- |
@@ -62,13 +58,13 @@ El comportamiento del robot se organiza en la siguiente máquina de estados:
 
 Las tareas se comunican mediante dos colas: `eventQueue` lleva los eventos de inicio y obstáculo a la navegación, y `serialQueue` lleva los mensajes hacia la tarea de comunicación, la única que escribe en el puerto serie. La distancia se comparte en la variable `front_cm`, de un solo byte, por lo que su lectura es atómica.
 
-**TaskNavigation (16 ms, prioridad 2).** Lee los infrarrojos y corrige los motores, por lo que se ejecuta cada tick, el periodo más corto posible con nuestra configuración. Así el coche avanza muy poco entre correcciones y, al ser el periodo fijo, el control PD no necesita calcular dt. Si se retrasara, las correcciones llegarían tarde y el coche podría salirse de la línea.
+- **TaskNavigation (16 ms, prioridad 2).** Lee los infrarrojos y corrige los motores, por lo que se ejecuta cada tick, el periodo más corto posible con nuestra configuración. Así el coche avanza muy poco entre correcciones y, al ser el periodo fijo, el control PD no necesita calcular dt. Si se retrasara, las correcciones llegarían tarde y el coche podría salirse de la línea.
 
-**TaskUltrasonic (32 ms, prioridad 1).** La distancia al obstáculo no necesita actualizarse tan a menudo como la posición sobre la línea, así que basta con medir cada dos ticks, incluso exigiendo varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para que la espera del eco no retrase el control de los motores.
+- **TaskUltrasonic (32 ms, prioridad 1).** La distancia al obstáculo no necesita actualizarse tan a menudo como la posición sobre la línea, así que basta con medir cada dos ticks, incluso exigiendo varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para que la espera del eco no retrase el control de los motores.
 
-**TaskCommunication (16 ms, prioridad 3).** A 9600 baudios pueden llegar unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco tiempo en cada activación, así que apenas retrasa a las demás, y permite que los mensajes salgan pronto. Esto importa porque el ESP32 calcula el tiempo de vuelta cuando los recibe.
+- **TaskCommunication (16 ms, prioridad 3).** A 9600 baudios pueden llegar unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco tiempo en cada activación, así que apenas retrasa a las demás, y permite que los mensajes salgan pronto. Esto importa porque el ESP32 calcula el tiempo de vuelta cuando los recibe.
 
-# 4. Seguimiento de la línea
+## Seguimiento de la línea
 
 Se realiza una lectura de los tres sensores infrarrojos y cada lectura se normaliza entre el valor del suelo y el de la línea, y se limita su rango de 0 a 1.
 Con esos valores (L, M, R) se estima la posición de la línea mediante una media ponderada:
@@ -91,17 +87,17 @@ El término proporcional corrige según lo desviado que está el robot, y el der
 | Umbral right | - | - |
 | Umbral center | - | - |
 
-### 🔎 Pérdida y búsqueda de línea
+### Pérdida y búsqueda de línea
 
 En caso de que los sensores dejen de ver la línea, el robot mantiene durante un breve tiempo (`LINE_TOLERANCE = 150 ms`) la corrección máxima hacia el último lado en el que la vio. En caso de que no la recupere, envía `LINE_LOST`e `INIT_LINE_SEARCH` y gira sobre sí mismo hacia ese lado. Al encontrarla, envía `STOP_LINE_SEARCH` y `LINE_FOUND`y prosigue con la navegación. Si pasa el tiempo máximo (`MAX_TIME = 5s`), se detiene.
 
-# 5. Detección de obstáculos
+## Detección de obstáculos
 
 El ultrasonidos mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 69 cm y garantiza que la medida termina dentro del periodo.
 
 A menos de 40 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 10 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
 
-# 6. Comunicación serie ESP32 y Arduino
+## Comunicación serie ESP32 y Arduino
 
 El ESP32 y el Arduino UNO se comunican por puerto serie a 9600 baudios. En el ESP32 se usa `Serial2` (RX 33, TX 4), y `Serial` (115200 baudios) queda para depuración.
 
@@ -122,7 +118,7 @@ Para que el robot no arranque sin conexión, el ESP32 solo envía `{READY}` cuan
 | {LINE_FOUND} | Arduino a ESP32 | Línea recuperada |
 | {VISIBLE_LINE:valor} | Arduino a ESP32 | % de línea visible |
 
-# 7. Comunicación IoT por MQTT
+## Comunicación IoT por MQTT
 
 El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/SETR/2026/12/`.
 
@@ -138,13 +134,18 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 | LINE_FOUND (opcional) | Tras un LINE_LOST, al recuperar la línea | - | sí |
 | VISIBLE_LINE (opcional) | Al finalizar la vuelta | value (%) | sí |
 
+<img width="1116" height="406" alt="mosquito" src="https://github.com/user-attachments/assets/a7f3bc5a-106d-41cb-a6aa-d613109a2ee1" />
 
-[Pegar aquí la salida de mosquitto_sub de una vuelta real.]
+## Problemas encontrados y soluciones
 
-# 8. Problemas encontrados y soluciones
+## Compilación y ejecución
+1. Abro una terminal y pongo el siguiente comando para ver los mensajes que publica el coche mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/12/
+2. Pongo el switch apuntando hacia UPLOAD y subo el P4_arduinoUNO.ino
+3. Subo el P4_esp32 y luego abro el monitor serial para ver si me sale "wifi connected"
+4. Cambio el switch para que apunte al CAM y pulso reset en Arduino
+5. Pongo el coche en la cinta
 
-
-# 9. Resultados
+## Resultados
 
 | Prueba | Tiempo de vuelta (s) | Distancia de parada (cm) | Línea visible (%) | Observaciones |
 | --- | --- | --- | --- | --- |
