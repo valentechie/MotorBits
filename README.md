@@ -60,9 +60,7 @@ El Arduino UNO controla los sensores, los motores y el LED. El ESP32 se encarga 
 
 El comportamiento del robot se organiza en la siguiente máquina de estados:
 
-<p align="center">  
-    <img src="esquema.png" width="480" alt="Esquema práctica">
-</p>
+![diagrama_FSM](./docs/esquema.png)
 
 ### Tareas de FreeRTOS
 
