@@ -1,5 +1,5 @@
-# SmartRobot FollowLine & IoT 
-> Por Nerea García Beltrán y Valentina Arminta, equipo 12 (MotorBits)
+# SmartRobot FollowLine
+> Por **Nerea García Beltrán** y **Valentina Arminta**, equipo 12 - **MotorBits**
 
 ## Índice
 
@@ -16,8 +16,6 @@
 8. [Compilación y ejecución](#compilación-y-ejecución)
 9. [Resultados](#resultados)
 10. [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
-11. [Conclusiones](#conclusiones)
-
 
 ## Introducción
 
@@ -176,11 +174,6 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 | 2 | [valor] | [valor] | [valor] | [notas] |
 
 ( Video vuelta completa)
-
-## Conclusiones
-
-
-
 
 
 ## Calibración sensores IR
