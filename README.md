@@ -1,5 +1,23 @@
-# FollowLine
-Equipo 12 · MotorBits · Nerea García Beltrán & Valentina Arminta 
+# SmartRobot FollowLine & IoT 
+> Por Nerea García Beltrán y Valentina Arminta, equipo 12 (MotorBits)
+
+## Índice
+
+1. [Introducción](#introducción)
+2. [Hardware y montaje](#hardware-y-montaje)
+3. [Arquitectura del software](#arquitectura-del-software)
+   - [Tareas de FreeRTOS](#tareas-de-freertos)
+4. [Seguimiento de la línea](#seguimiento-de-la-línea)
+   - [Calibración de los sensores IR](#calibración-de-los-sensores-ir)
+   - [Pérdida y búsqueda de línea](#pérdida-y-búsqueda-de-línea)
+5. [Detección de obstáculos](#detección-de-obstáculos)
+6. [Comunicación serie ESP32 y Arduino](#comunicación-serie-esp32-y-arduino)
+7. [Comunicación IoT por MQTT](#comunicación-iot-por-mqtt)
+8. [Compilación y ejecución](#compilación-y-ejecución)
+9. [Resultados](#resultados)
+10. [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
+11. [Conclusiones](#conclusiones)
+
 
 ## Introducción
 
@@ -134,16 +152,21 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 | LINE_FOUND (opcional) | Tras un LINE_LOST, al recuperar la línea | - | sí |
 | VISIBLE_LINE (opcional) | Al finalizar la vuelta | value (%) | sí |
 
-<img width="1116" height="406" alt="mosquito" src="https://github.com/user-attachments/assets/a7f3bc5a-106d-41cb-a6aa-d613109a2ee1" />
+![mosquito](./docs/mosquito.png)
 
 ## Problemas encontrados y soluciones
 
 ## Compilación y ejecución
-1. Abro una terminal y pongo el siguiente comando para ver los mensajes que publica el coche mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/12/
-2. Pongo el switch apuntando hacia UPLOAD y subo el P4_arduinoUNO.ino
-3. Subo el P4_esp32 y luego abro el monitor serial para ver si me sale "wifi connected"
-4. Cambio el switch para que apunte al CAM y pulso reset en Arduino
-5. Pongo el coche en la cinta
+
+1. Crear `P4_esp32/credentials.h` con las credenciales de eduroam (`EAP_IDENTITY`, `EAP_USERNAME`, `EAP_PASSWORD`). Este archivo está en `.gitignore`.
+2. En una terminal, suscribirse al topic para ver los mensajes que publica el coche:
+   ```bash
+   mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/12/
+   ```
+3. Poner el switch de la placa en **UPLOAD** y subir `P4_arduinoUNO.ino` al Arduino UNO.
+4. Subir `P4_esp32.ino` al ESP32 y abrir el monitor serie (115200 baudios) para comprobar que aparece `WiFi is connected!`.
+5. Poner el switch en **CAM** y pulsar reset en el Arduino.
+6. Colocar el coche en la línea.
 
 ## Resultados
 
@@ -154,7 +177,7 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 
 ( Video vuelta completa)
 
-# 10. Conclusiones
+## Conclusiones
 
 
 
