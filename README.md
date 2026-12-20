@@ -26,7 +26,7 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 
 | Antes | Al quitarle la parte de arriba |
 | :---: | :---: |
-| ![Robot con la cámara](./docs/robot_before.jpeg) | ![Robot sin la cámara](./docs/robot_after.jpeg) |
+| <img src="./docs/robot_before.jpeg" height="300" alt="Robot con la cámara"> | <img src="./docs/robot_after.jpeg" height="300" alt="Robot sin la cámara"> |
 
 > [!NOTE]
 > Le hemos quitado la parte de la cámara, que no usábamos, porque solo nos añadía peso. Además, tuvimos que sujetarla con dos cables porque se le salieron los tornillos, más info en [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
