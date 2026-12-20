@@ -3,19 +3,19 @@
 
 ## Índice
 
-1. [Introducción](#introducción)
-2. [Hardware y montaje](#hardware-y-montaje)
-3. [Arquitectura del software](#arquitectura-del-software)
+- [Introducción](#introducción)
+- [Hardware y montaje](#hardware-y-montaje)
+- [Arquitectura del software](#arquitectura-del-software)
    - [Tareas de FreeRTOS](#tareas-de-freertos)
-4. [Seguimiento de la línea](#seguimiento-de-la-línea)
+- [Seguimiento de la línea](#seguimiento-de-la-línea)
    - [Calibración de los sensores IR](#calibración-de-los-sensores-ir)
    - [Pérdida y búsqueda de línea](#pérdida-y-búsqueda-de-línea)
-5. [Detección de obstáculos](#detección-de-obstáculos)
-6. [Comunicación serie ESP32 y Arduino](#comunicación-serie-esp32-y-arduino)
-7. [Comunicación IoT por MQTT](#comunicación-iot-por-mqtt)
-8. [Compilación y ejecución](#compilación-y-ejecución)
-9. [Resultados](#resultados)
-10. [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
+- [Detección de obstáculos](#detección-de-obstáculos)
+- [Comunicación serie ESP32 y Arduino](#comunicación-serie-esp32-y-arduino)
+- [Comunicación IoT por MQTT](#comunicación-iot-por-mqtt)
+- [Compilación y ejecución](#compilación-y-ejecución)
+- [Resultados](#resultados)
+- [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
 
 ## Introducción
 
@@ -36,7 +36,7 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 | Habilitación de motores | Activar o desactivar | STBY 3 |
 | LED RGB | Verde con línea, rojo sin ella | 4 |
 
-(Foto del robot montado)
+![Montaje del robot](./docs/robot.png)
 
 ## Arquitectura del software
 
@@ -58,25 +58,19 @@ A continuación se muestra la estructura de nuestro proyecto:
 
 El Arduino UNO controla los sensores, los motores y el LED. El ESP32 se encarga del WiFi y de MQTT, calcula los tiempos de vuelta y genera los PING. Ambos se comunican por puerto serie.
 
-El comportamiento del robot se organiza en la siguiente máquina de estados:
+El comportamiento del robot se organiza en la siguiente **máquina de estados**:
 
 ![diagrama_FSM](./docs/esquema.png)
 
 ### Tareas de FreeRTOS
 
-| Tarea | Qué hace | Periodo | Prioridad |
-| --- | --- | --- | --- |
-| TaskNavigation | Ejecuta la máquina de estados: lee los infrarrojos, aplica el control PD, mueve los motores, actualiza el LED, busca la línea si se pierde y se detiene ante el obstáculo | 16 ms | 2 |
-| TaskUltrasonic | Mide la distancia durante la navegación y la búsqueda, la comparte para frenar progresivamente y avisa del obstáculo tras varias lecturas seguidas | 32 ms | 1 |
-| TaskCommunication | Gestiona el flujo de comunicación entre el Arduino y el ESP32 | 16 ms | 3 |
-
 Las tareas se comunican mediante dos colas: `eventQueue` lleva los eventos de inicio y obstáculo a la navegación, y `serialQueue` lleva los mensajes hacia la tarea de comunicación, la única que escribe en el puerto serie. La distancia se comparte en la variable `front_cm`, de un solo byte, por lo que su lectura es atómica.
 
-- **TaskNavigation (16 ms, prioridad 2).** Lee los infrarrojos y corrige los motores, por lo que se ejecuta cada tick, el periodo más corto posible con nuestra configuración. Así el coche avanza muy poco entre correcciones y, al ser el periodo fijo, el control PD no necesita calcular dt. Si se retrasara, las correcciones llegarían tarde y el coche podría salirse de la línea.
+- **TaskNavigation (16 ms, prioridad 2).** Ejecuta la máquina de estados: lee los infrarrojos, aplica el control PD, mueve los motores, actualiza el LED, busca la línea si se pierde y se detiene ante el obstáculo. Se ejecuta cada tick, el periodo más corto posible con nuestra configuración, para que el coche avance muy poco entre correcciones. Al ser el periodo fijo, el control PD no necesita calcular dt. Si se retrasara, las correcciones llegarían tarde y el coche podría salirse de la línea.
 
-- **TaskUltrasonic (32 ms, prioridad 1).** La distancia al obstáculo no necesita actualizarse tan a menudo como la posición sobre la línea, así que basta con medir cada dos ticks, incluso exigiendo varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para que la espera del eco no retrase el control de los motores.
+- **TaskUltrasonic (32 ms, prioridad 1).** Mide la distancia durante la navegación y la búsqueda, y la comparte para frenar progresivamente. La distancia no necesita actualizarse tan a menudo como la posición sobre la línea, así que basta con medir cada dos ticks. Para evitar falsos positivos, solo avisa del obstáculo tras varias lecturas seguidas. Tiene la prioridad más baja para que solo mida cuando las demás tareas ya han terminado su trabajo. Durante la medida se suspende el planificador para que ningún cambio de tarea falsee el tiempo del eco, pero la espera está limitada a 4 ms (unos 68 cm), así que la navegación nunca se retrasa más de eso.
 
-- **TaskCommunication (16 ms, prioridad 3).** A 9600 baudios pueden llegar unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco tiempo en cada activación, así que apenas retrasa a las demás, y permite que los mensajes salgan pronto. Esto importa porque el ESP32 calcula el tiempo de vuelta cuando los recibe.
+- **TaskCommunication (16 ms, prioridad 3).** Gestiona la comunicación entre el Arduino y el ESP32, y es la única tarea que escribe en el puerto serie. A 9600 baudios llegan unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco en cada activación, así que apenas retrasa a las demás, y los mensajes salen pronto. Esto importa porque el ESP32 calcula el tiempo de vuelta cuando los recibe.
 
 ## Seguimiento de la línea
 
