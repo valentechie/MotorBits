@@ -178,6 +178,8 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 
 **Caída de tornillos.** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
 
+**Puerto de carga** Al tratar de cargar la batería del robot nos dimos cuenta que el puerto de carga estaba dañado, y que requería que lo colocásemos de cierta manera o lo agarrásemos durante la carga para que fuese efectiva.
+
 **Conectarlo desde casa.** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
 
 
