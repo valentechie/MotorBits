@@ -15,7 +15,6 @@
 - [Compilación y ejecución](#compilación-y-ejecución)
 - [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
 - [Herramientas auxiliares](#herramientas-auxiliares)
-- [Resultados](#resultados)
 
 ## Introducción
 
@@ -24,6 +23,13 @@ El objetivo de la práctica es que un robot con Arduino UNO y ESP32-CAM siga la 
 Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la línea con un control PD y tres tareas de FreeRTOS, mientras el ESP32 gestiona el WiFi y la publicación por MQTT. El robot recupera la línea si la pierde y se detiene ante el obstáculo final.
 
 ## Hardware y montaje
+
+| Antes | Al quitarle la parte de arriba |
+| :---: | :---: |
+| ![Robot con la cámara](./docs/robot_before.jpeg) | ![Robot sin la cámara](./docs/robot_after.jpeg) |
+
+> [!NOTE]
+> Le hemos quitado la parte de la cámara, que no usábamos, porque solo nos añadía peso. Además, tuvimos que sujetarla con dos cables porque se le salieron los tornillos, más info en [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
 
 | Componente | Función | Pines |
 | --- | --- | --- |
@@ -35,13 +41,6 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 | Motores izquierdos | Potencia | BIN_1 8, PWMB 6 |
 | Habilitación de motores | Activar o desactivar | STBY 3 |
 | LED RGB | Verde con línea, rojo sin ella | 4 |
-
-| Antes | Al quitarle la parte de arriba |
-| :---: | :---: |
-| ![](./docs/robot.jpeg) | ![](./docs/robot.jpeg) |
-
-> [!NOTE]
-> Le hemos quitado la parte de la cámara, que no usábamos, porque solo nos añadía peso. Además, tuvimos que sujetarla con dos cables porque se le salieron los tornillos, más info en [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
 
 ## Arquitectura del software
 
@@ -87,33 +86,33 @@ Con esos valores (L, M, R) se estima la posición de la línea mediante una medi
 error = (R - L) / (L + M + R)
 ```
 
-El error va de **-1 (línea a la izquierda)** a **1 (línea a la derecha)**, y es **0 cuando está centrada**
+El error va de **-1 (línea a la izquierda)** a **1 (línea a la derecha)**, y es **0 cuando está centrada**.
 
-#### La corrección se calcula con un control PD:
+La corrección se calcula con un **control PD**:
 ```text
 corrección = KP * error + KD * (error - error_anterior)
 ```
 
-El término proporcional corrige según lo desviado que está el robot, y el derivativo reacciona a lo rápido que cambia el error, lo que amortigua las oscilaciones. La corrección se suma a la velocidad del lado izquierdo y se resta a la del derecho. Si algún motor supera el PWM máximo (255), ambos se escalan en la misma proporción. La velocidad base es 170 y se reduce al acercarse a un obstáculo.
+El término proporcional corrige según lo desviado que está el robot, y el derivativo reacciona a lo rápido que cambia el error, lo que amortigua las oscilaciones. La corrección se suma a la velocidad del lado izquierdo y se resta a la del derecho. Si algún motor supera el PWM máximo (255), ambos se escalan en la misma proporción. La velocidad base es 220 y se reduce al acercarse a un obstáculo.
 
 | Parámetro | Valor final | Motivo |
 | --- | --- | --- |
 | Velocidad base | 220 | La velocidad máxima es 255, así que escogimos 220 para dejar margen a la corrección del KP |
-| KP | 190 | Tenía que ser menor que la velocidad base para que el coche no empezara a temblar |
+| KP | 190 | Con un KP mayor la corrección saturaba los motores y el coche temblaba |
 | KD | 350 | Con un KD más bajo, el coche se salía en las curvas |
 | Umbral | 500 | En las pruebas daba 40 sin línea y 955 con línea, así que elegimos un valor intermedio. |
 
-> Estos valores son para la vuelta segura, así completa un tiempo no mayor a 10s, se para a una distancia 5-8cm y hace muy bien la curva
+> Con estos valores (vuelta segura) el coche completa el circuito en menos de 10 s, se para a 5-8 cm y toma bien las curvas.
 
 ### Pérdida y búsqueda de línea
 
-En caso de que los sensores dejen de ver la línea, el robot mantiene durante un breve tiempo (`LINE_TOLERANCE = 150 ms`) la corrección máxima hacia el último lado en el que la vio. En caso de que no la recupere, envía `LINE_LOST`e `INIT_LINE_SEARCH` y gira sobre sí mismo hacia ese lado. Al encontrarla, envía `STOP_LINE_SEARCH` y `LINE_FOUND`y prosigue con la navegación. Si pasa el tiempo máximo (`MAX_TIME = 5s`), se detiene.
+En caso de que los sensores dejen de ver la línea, el robot mantiene durante un breve tiempo (`LINE_TOLERANCE = 300 ms`) la corrección máxima hacia el último lado en el que la vio. Si no la recupera, envía `LINE_LOST` e `INIT_LINE_SEARCH` y gira sobre sí mismo hacia ese lado. Al encontrarla, envía `STOP_LINE_SEARCH` y `LINE_FOUND` y prosigue con la navegación. Si pasa el tiempo máximo (`MAX_TIME = 5s`) desde que perdió la línea, se detiene.
 
 ## Detección de obstáculos
 
-El ultrasonido mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 69 cm y garantiza que la medida termina dentro del periodo.
+El ultrasonido mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 68 cm y garantiza que la medida termina dentro del periodo.
 
-A menos de 40 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 10 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
+A menos de 35 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 16 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
 
 ## Comunicación serie ESP32 y Arduino
 
@@ -125,22 +124,24 @@ Para que el robot no arranque sin conexión, el ESP32 solo envía `{READY}` cuan
 
 | Mensaje serie | Sentido | Significado |
 | --- | --- | --- |
-| {READY} | ESP32 a Arduino | WiFi y MQTT conectados |
-| {ACK} | Arduino a ESP32 | Confirmación de READY |
-| {START_LAP} | Arduino a ESP32 | Inicio de vuelta |
-| {END_LAP} | Arduino a ESP32 | Fin de vuelta |
-| {OBSTACLE_DETECTED:valor} | Arduino a ESP32 | Se ha detectado un obstáculo, distancia en cm |
-| {LINE_LOST} | Arduino a ESP32 | Línea perdida |
-| {INIT_LINE_SEARCH} | Arduino a ESP32 | Inicio de búsqueda |
-| {STOP_LINE_SEARCH} | Arduino a ESP32 | Fin de búsqueda |
-| {LINE_FOUND} | Arduino a ESP32 | Línea recuperada |
-| {VISIBLE_LINE:valor} | Arduino a ESP32 | % de línea visible |
+| `{READY}` | ESP32 a Arduino | WiFi y MQTT conectados |
+| `{ACK}` | Arduino a ESP32 | Confirmación de READY |
+| `{START_LAP}` | Arduino a ESP32 | Inicio de vuelta |
+| `{END_LAP}` | Arduino a ESP32 | Fin de vuelta |
+| `{OBSTACLE_DETECTED:valor}` | Arduino a ESP32 | Se ha detectado un obstáculo, distancia en cm |
+| `{LINE_LOST}` | Arduino a ESP32 | Línea perdida |
+| `{INIT_LINE_SEARCH}` | Arduino a ESP32 | Inicio de búsqueda |
+| `{STOP_LINE_SEARCH}` | Arduino a ESP32 | Fin de búsqueda |
+| `{LINE_FOUND}` | Arduino a ESP32 | Línea recuperada |
+| `{VISIBLE_LINE:valor}` | Arduino a ESP32 | % de línea visible |
+
+![ESP y Arduino](./docs/serial.png)
 
 ## Comunicación IoT por MQTT
 
 El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/SETR/2026/12/`.
 
-| Acción | Cuándo se envía | Campo extra | Implementado |
+| Acción | Cuándo se envía | Campo extra | Hecho |
 | --- | --- | --- | --- |
 | START_LAP | Justo antes de empezar, una vez | - | sí |
 | END_LAP | Tras detectar el obstáculo, una vez | time (ms) | sí |
@@ -152,27 +153,33 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 | LINE_FOUND (opcional) | Tras un LINE_LOST, al recuperar la línea | - | sí |
 | VISIBLE_LINE (opcional) | Al finalizar la vuelta | value (%) | sí |
 
-![mosquito](./docs/mosquito.png)
-
-## Problemas encontrados y soluciones
+![mosquitto](./docs/mosquitto.png)
 
 ## Compilación y ejecución
 
-1. Crear `P4_esp32/credentials.h` con las credenciales de eduroam (`EAP_IDENTITY`, `EAP_USERNAME`, `EAP_PASSWORD`). Este archivo está en `.gitignore`.
+1. Crear `P4_esp32/credentials.h` con las credenciales de eduroam (`EAP_IDENTITY`, `EAP_USERNAME`, `EAP_PASSWORD`). Este archivo está en [gitignore](.gitignore)
+
 2. En una terminal, suscribirse al topic para ver los mensajes que publica el coche:
    ```bash
    mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/12/
    ```
-3. Poner el switch de la placa en **UPLOAD** y subir `P4_arduinoUNO.ino` al Arduino UNO.
-4. Subir `P4_esp32.ino` al ESP32 y abrir el monitor serie (115200 baudios) para comprobar que aparece `WiFi is connected!`.
-5. Poner el switch en **CAM** y pulsar reset en el Arduino.
-6. Colocar el coche en la línea.
 
-## Resultados
+3. Poner el switch de la placa en **UPLOAD** y subir [P4_arduinoUNO.ino](./src/P4_arduinoUNO/P4_arduinoUNO.ino) al Arduino UNO
 
-| Prueba | Tiempo de vuelta (s) | Distancia de parada (cm) | Línea visible (%) | Observaciones |
-| --- | --- | --- | --- | --- |
-| 1 | [valor] | [valor] | [valor] | [notas] |
-| 2 | [valor] | [valor] | [valor] | [notas] |
+4. Subir [P4_esp32.ino](./src/P4_esp32/P4_esp32.ino) al ESP32 y abrir el monitor serie (115200 baudios) para comprobar que aparece `WiFi is connected!`
 
-( Video vuelta completa)
+5. Poner el switch en **CAM** y pulsar reset en el Arduino
+
+6. Colocar el coche en la línea
+
+## Problemas encontrados y soluciones
+
+**Implementación de FreeRTOS.** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo histéresis en la detección de línea.
+
+**Caída de tornillos.** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
+
+**Conectarlo desde casa.** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
+
+
+## Herramientas auxiliares
+**[MotorBits pitwall](https://github.com/valentechie/motorbits-pitwall)** se suscribe al topic del coche y muestra la vuelta en directo
