@@ -8,14 +8,14 @@
 - [Arquitectura del software](#arquitectura-del-software)
    - [Tareas de FreeRTOS](#tareas-de-freertos)
 - [Seguimiento de la línea](#seguimiento-de-la-línea)
-   - [Calibración de los sensores IR](#calibración-de-los-sensores-ir)
    - [Pérdida y búsqueda de línea](#pérdida-y-búsqueda-de-línea)
 - [Detección de obstáculos](#detección-de-obstáculos)
 - [Comunicación serie ESP32 y Arduino](#comunicación-serie-esp32-y-arduino)
 - [Comunicación IoT por MQTT](#comunicación-iot-por-mqtt)
 - [Compilación y ejecución](#compilación-y-ejecución)
-- [Resultados](#resultados)
 - [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
+- [Herramientas auxiliares](#herramientas-auxiliares)
+- [Resultados](#resultados)
 
 ## Introducción
 
@@ -30,30 +30,36 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 | Arduino UNO | Control de sensores y actuadores | - |
 | ESP32-CAM | WiFi y MQTT | Puerto serie |
 | Ultrasonido | Detección de obstáculos | TRIG 13, ECHO 12 |
-| Infrarrojos (analógicos) | Seguimiento de línea | A2 (izq.), A1 (centro), A0 (dcha.) |
+| Infrarrojos (analógicos) | Seguimiento de línea | A2 (izquierda), A1 (centro), A0 (derecha) |
 | Motores derechos | Potencia | AIN_1 7, PWMA 5 |
 | Motores izquierdos | Potencia | BIN_1 8, PWMB 6 |
 | Habilitación de motores | Activar o desactivar | STBY 3 |
 | LED RGB | Verde con línea, rojo sin ella | 4 |
 
-![Montaje del robot](./docs/robot.png)
+| Antes | Al quitarle la parte de arriba |
+| :---: | :---: |
+| ![](./docs/robot.jpeg) | ![](./docs/robot.jpeg) |
+
+> [!NOTE]
+> Le hemos quitado la parte de la cámara, que no usábamos, porque solo nos añadía peso. Además, tuvimos que sujetarla con dos cables porque se le salieron los tornillos, más info en [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
 
 ## Arquitectura del software
 
 A continuación se muestra la estructura de nuestro proyecto:
+
 ```
 .
 ├── P4_arduinoUNO/
-│   ├── P4_arduinoUNO.ino
-│   └── config.h
-│   └── tareas.h
-│   └── led.h
-│   └── motors.h
-│   └── sensor_if.h
-│   └── ultrasonidos.h
+│   ├── P4_arduinoUNO.ino   # inicializa pines, crea las colas y las tareas
+│   ├── config.h            # pines, estados, parámetros del PD y calibración IR
+│   ├── tareas.h            # tareas de FreeRTOS y máquina de estados
+│   ├── led.h               # control del LED RGB
+│   ├── motors.h            # velocidad y sentido de los motores
+│   ├── sensor_if.h         # lectura y normalización de los infrarrojos
+│   └── ultrasonidos.h      # medida de distancia con el ultrasonidos
 └── P4_esp32/
-    └── P4_esp32.ino
-    └── credentials.h
+    ├── P4_esp32.ino        # WiFi, MQTT, mensajes serie, tiempo de vuelta y PING
+    └── credentials.h       # credenciales WiFi (guardado en .gitignore)
 ```
 
 El Arduino UNO controla los sensores, los motores y el LED. El ESP32 se encarga del WiFi y de MQTT, calcula los tiempos de vuelta y genera los PING. Ambos se comunican por puerto serie.
@@ -66,34 +72,38 @@ El comportamiento del robot se organiza en la siguiente **máquina de estados**:
 
 Las tareas se comunican mediante dos colas: `eventQueue` lleva los eventos de inicio y obstáculo a la navegación, y `serialQueue` lleva los mensajes hacia la tarea de comunicación, la única que escribe en el puerto serie. La distancia se comparte en la variable `front_cm`, de un solo byte, por lo que su lectura es atómica.
 
-- **TaskNavigation (16 ms, prioridad 2).** Ejecuta la máquina de estados: lee los infrarrojos, aplica el control PD, mueve los motores, actualiza el LED, busca la línea si se pierde y se detiene ante el obstáculo. Se ejecuta cada tick, el periodo más corto posible con nuestra configuración, para que el coche avance muy poco entre correcciones. Al ser el periodo fijo, el control PD no necesita calcular dt. Si se retrasara, las correcciones llegarían tarde y el coche podría salirse de la línea.
+- **TaskNavigation (16 ms, prioridad 2).** Ejecuta la máquina de estados: infrarrojos, control PD, motores, LED, búsqueda de línea y parada. Se ejecuta cada tick, el periodo más corto posible, para que el coche avance muy poco entre correcciones. Al ser fijo, el PD no necesita calcular dt. Si se retrasara, el coche podría salirse de la línea.
 
-- **TaskUltrasonic (32 ms, prioridad 1).** Mide la distancia durante la navegación y la búsqueda, y la comparte para frenar progresivamente. La distancia no necesita actualizarse tan a menudo como la posición sobre la línea, así que basta con medir cada dos ticks. Para evitar falsos positivos, solo avisa del obstáculo tras varias lecturas seguidas. Tiene la prioridad más baja para que solo mida cuando las demás tareas ya han terminado su trabajo. Durante la medida se suspende el planificador para que ningún cambio de tarea falsee el tiempo del eco, pero la espera está limitada a 4 ms (unos 68 cm), así que la navegación nunca se retrasa más de eso.
+- **TaskUltrasonic (32 ms, prioridad 1).** Mide la distancia durante la navegación y la búsqueda para frenar progresivamente. Basta con medir cada dos ticks, porque la distancia cambia más despacio que la posición sobre la línea, y solo avisa del obstáculo tras varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para medir cuando las demás ya han terminado. Durante la medida se suspende el planificador para no falsear el tiempo del eco, pero la espera está limitada a 4 ms (unos 68 cm), así que la navegación nunca se retrasa más de eso.
 
-- **TaskCommunication (16 ms, prioridad 3).** Gestiona la comunicación entre el Arduino y el ESP32, y es la única tarea que escribe en el puerto serie. A 9600 baudios llegan unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco en cada activación, así que apenas retrasa a las demás, y los mensajes salen pronto. Esto importa porque el ESP32 calcula el tiempo de vuelta cuando los recibe.
+- **TaskCommunication (16 ms, prioridad 3).** Gestiona la comunicación con el ESP32. A 9600 baudios llegan unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco en cada activación, así que apenas retrasa a las demás, y los mensajes salen pronto, lo que importa porque el ESP32 calcula el tiempo de vuelta al recibirlos.
 
 ## Seguimiento de la línea
 
 Se realiza una lectura de los tres sensores infrarrojos y cada lectura se normaliza entre el valor del suelo y el de la línea, y se limita su rango de 0 a 1.
 Con esos valores (L, M, R) se estima la posición de la línea mediante una media ponderada:
 
-`error = (R - L) / (L + M + R)`
+```text
+error = (R - L) / (L + M + R)
+```
 
-El error va de -1 (línea a la izquierda) a 1 (línea a la derecha), y es 0 cuando está centrada.
+El error va de **-1 (línea a la izquierda)** a **1 (línea a la derecha)**, y es **0 cuando está centrada**
 
-La corrección se calcula con un control PD:
-`corrección = KP * error + KD * (error - error_anterior)`
+#### La corrección se calcula con un control PD:
+```text
+corrección = KP * error + KD * (error - error_anterior)
+```
 
 El término proporcional corrige según lo desviado que está el robot, y el derivativo reacciona a lo rápido que cambia el error, lo que amortigua las oscilaciones. La corrección se suma a la velocidad del lado izquierdo y se resta a la del derecho. Si algún motor supera el PWM máximo (255), ambos se escalan en la misma proporción. La velocidad base es 170 y se reduce al acercarse a un obstáculo.
 
 | Parámetro | Valor final | Motivo |
 | --- | --- | --- |
-| Velocidad base | 220 | - |
-| KP | 170 | - |
-| KD | 350 | - |
-| Umbral left | - | - |
-| Umbral right | - | - |
-| Umbral center | - | - |
+| Velocidad base | 220 | La velocidad máxima es 255, así que escogimos 220 para dejar margen a la corrección del KP |
+| KP | 190 | Tenía que ser menor que la velocidad base para que el coche no empezara a temblar |
+| KD | 350 | Con un KD más bajo, el coche se salía en las curvas |
+| Umbral | 500 | En las pruebas daba 40 sin línea y 955 con línea, así que elegimos un valor intermedio. |
+
+> Estos valores son para la vuelta segura, así completa un tiempo no mayor a 10s, se para a una distancia 5-8cm y hace muy bien la curva
 
 ### Pérdida y búsqueda de línea
 
@@ -101,7 +111,7 @@ En caso de que los sensores dejen de ver la línea, el robot mantiene durante un
 
 ## Detección de obstáculos
 
-El ultrasonidos mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 69 cm y garantiza que la medida termina dentro del periodo.
+El ultrasonido mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 69 cm y garantiza que la medida termina dentro del periodo.
 
 A menos de 40 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 10 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
 
@@ -166,13 +176,3 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 | 2 | [valor] | [valor] | [valor] | [notas] |
 
 ( Video vuelta completa)
-
-
-## Calibración sensores IR
-| Posición            | Izq | Medio | Der |
-|---------------------|-----|-------|-----|
-| Centrado en línea   | 39  | 955   | 40  |
-| Línea bajo izq.     | 957 | 43    | 41  |
-| Línea bajo der.     | 39  | 41    | 967 |
-| Todo blanco         | 40  | 42    | 40  |
-Umbral: 500 (mitad entre blanco ~40 y negro ~960)
