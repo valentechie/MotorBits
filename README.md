@@ -1,6 +1,8 @@
 # SmartRobot FollowLine
 > Por **Nerea García Beltrán** y **Valentina Arminta**, equipo 12 - **MotorBits**
 
+https://github.com/user-attachments/assets/30b26b4c-6f6f-4e91-adf8-cc996dba3333
+
 ## Índice
 
 - [Introducción](#introducción)
@@ -97,9 +99,9 @@ El término proporcional corrige según lo desviado que está el robot, y el der
 
 | Parámetro | Valor final | Motivo |
 | --- | --- | --- |
-| Velocidad base | 220 | La velocidad máxima es 255, así que escogimos 220 para dejar margen a la corrección del KP |
-| KP | 190 | Con un KP mayor la corrección saturaba los motores y el coche temblaba |
-| KD | 350 | Con un KD más bajo, el coche se salía en las curvas |
+| Velocidad base | 255 | La velocidad máxima es 255, así que escogimos 220 para dejar margen a la corrección del KP |
+| KP | 180 | Con un KP mayor la corrección saturaba los motores y el coche temblaba |
+| KD | 400 | Con un KD más bajo, el coche se salía en las curvas |
 | Umbral | 500 | En las pruebas daba 40 sin línea y 955 con línea, así que elegimos un valor intermedio. |
 
 > Con estos valores (vuelta segura) el coche completa el circuito en menos de 10 s, se para a 5-8 cm y toma bien las curvas.
@@ -174,13 +176,13 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 
 ## Problemas encontrados y soluciones
 
-**Implementación de FreeRTOS.** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo histéresis en la detección de línea.
+- **Implementación de FreeRTOS:** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo histéresis en la detección de línea.
 
-**Caída de tornillos.** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
+- **Caída de tornillos:** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
 
-**Puerto de carga** Al tratar de cargar la batería del robot nos dimos cuenta que el puerto de carga estaba dañado, y que requería que lo colocásemos de cierta manera o lo agarrásemos durante la carga para que fuese efectiva.
+- **Puerto de carga:** Al tratar de cargar la batería del robot nos dimos cuenta que el puerto de carga estaba dañado, y que requería que lo colocásemos de cierta manera o lo agarrásemos durante la carga para que fuese efectiva.
 
-**Conectarlo desde casa.** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
+- **Conectarlo desde casa:** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
 
 
 ## Herramientas auxiliares
