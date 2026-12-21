@@ -17,7 +17,7 @@ Por **Nerea García Beltrán** y **Valentina Arminta**, equipo 12 - **MotorBits*
 - [Comunicación IoT por MQTT](#comunicación-iot-por-mqtt)
 - [Compilación y ejecución](#compilación-y-ejecución)
 - [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
-- [Herramientas auxiliares](#herramientas-auxiliares)
+- [Herramienta extra: MotorBits pitwall](#herramienta-extra-motorbits-pitwall)
 
 ## Introducción
 
