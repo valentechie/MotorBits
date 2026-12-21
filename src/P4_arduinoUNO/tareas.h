@@ -10,6 +10,9 @@
 #define COMMS_PERIOD_MS 16 // 1 tick
 
 states my_state = WAIT_ESP32;
+// true desde que mandamos LINE_LOST hasta que mandamos LINE_FOUND.
+// El LED rojo depende SOLO de esto, así siempre coincide con los mensajes
+bool line_lost_sent = false;
 
 // controlador
 bool pid_reset = false;
@@ -125,6 +128,7 @@ static void TaskNavigation(void* pvParameters) {
 
 
                 send_esp(MSG_START_LAP);
+                line_lost_sent = false;
 
                 my_state = NAVIGATION;
             }
@@ -138,7 +142,7 @@ static void TaskNavigation(void* pvParameters) {
               total_detections++;
               float error;
               // encendemos el led en base a si detectamos linea o no
-              set_led(seen);
+              set_led(!line_lost_sent);
 
               // Comprobamos si hemos detectado la linea
               if (seen) {
@@ -185,6 +189,8 @@ static void TaskNavigation(void* pvParameters) {
                   // ha pasado el tiempo máximo de espera, pasamos a busacar la linea
                   send_esp(MSG_LINE_LOST);
                   send_esp(MSG_INIT_LINE_SEARCH);
+                  line_lost_sent = true;
+                  set_led(false); // rojo justo al mandar LINE_LOST
 
                   my_state = LINE_SEARCH;
 
@@ -260,13 +266,15 @@ static void TaskNavigation(void* pvParameters) {
             bool seen = line_detected();
             total_detections++;
             // encendemos el led en base a si detectamos linea o no
-            set_led(seen);
+            //set_led(seen);
 
             if (seen) {
               line_detections += 1;
               // la hemos encontrado: paramos la búsqueda
               send_esp(MSG_STOP_LINE_SEARCH);
               send_esp(MSG_LINE_FOUND);
+              line_lost_sent = false;
+              set_led(true); // verde justo al mandar LINE_FOUND
               line_missing = false;
 
               // al volver a la línea, sin derivada en la primera vuelta (evita el tirón)
@@ -298,7 +306,8 @@ static void TaskNavigation(void* pvParameters) {
             set_motors(0,0);
 
             // el LED sigue indicando si vemos la línea
-            set_led(line_detected());
+            //set_led(line_detected());
+            set_led(!line_lost_sent);
 
             // dejamos que el coche termine de frenar antes de medir
             if (millis() - stop_time < STOP_SETTLE) {
