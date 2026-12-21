@@ -1,7 +1,7 @@
 # SmartRobot FollowLine
 > Por **Nerea García Beltrán** y **Valentina Arminta**, equipo 12 - **MotorBits**
 
-https://github.com/user-attachments/assets/30b26b4c-6f6f-4e91-adf8-cc996dba3333
+[![Vídeo del coche siguiendo la línea](./docs/video.jpeg)](https://youtu.be/EWbpt0KigFE?si=Tfifev0M4Cn_Vlgf)
 
 ## Índice
 
