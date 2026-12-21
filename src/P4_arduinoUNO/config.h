@@ -26,7 +26,7 @@ static bool led_init = false;
 // Ultrasonidos
 #define TRIG_PIN 13
 #define ECHO_PIN 12
-#define ECHO_TIMEOUT_US 12000 // si no vuelve el eco en 4 ms -> nada delante (unos 68 cm)
+#define ECHO_TIMEOUT_US 12000 // espera max de pulseIn, con 4000 no veía el obstáculo a tiempo
 const float V_SOUND_AIR = 0.0343;
 
 #define SLOW_DISTANCE 43 // empieza a frenar

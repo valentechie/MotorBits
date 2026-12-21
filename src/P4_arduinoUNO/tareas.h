@@ -10,7 +10,7 @@
 #define COMMS_PERIOD_MS 16 // 1 tick
 
 states my_state = WAIT_ESP32;
-// true desde que mandamos LINE_LOST hasta que mandamos LINE_FOUND.
+// true desde que mandamos LINE_LOST hasta que mandamos LINE_FOUND
 // El LED rojo depende SOLO de esto, así siempre coincide con los mensajes
 bool line_lost_sent = false;
 
@@ -88,7 +88,7 @@ static void TaskNavigation(void* pvParameters) {
     TaskEvent event;
 
     while(1) {
-        // COMPROBAMOS LOS EVENTOS RECIBIDOS
+        // Comprobamos los eventos recibidos
         while (xQueueReceive(eventQueue, &event, 0) == pdPASS) {
             if (event.type == EVENT_START && my_state == WAIT_ESP32) {
               my_state = LINE_FINDING;
@@ -166,11 +166,10 @@ static void TaskNavigation(void* pvParameters) {
                 if (sum > 0.0) {
                   error = (-1*L + 0*M + 1*R) / sum;
                 } else {
-                  error = last_error; // protección: no dividir entre 0
+                  error = last_error; // protección, no dividir entre 0
                 }
 
-                // ÚNICO CAMBIO EN EL CONTROL: last_error solo guarda hacia qué
-                // lado se fue la línea. Si la línea está centrada (error ~0) NO
+                // last_error solo guarda hacia qué lado se fue la línea. Si la línea está centrada NO
                 // lo tocamos. Antes, yendo centrado last_error = 0 y al perder la
                 // línea giraba SIEMPRE a la derecha, aunque la curva fuera a la izquierda
                 if (error > 0.1 || error < -0.1) {
@@ -206,9 +205,6 @@ static void TaskNavigation(void* pvParameters) {
                 }
               }
 
-              // en recta no corregimos errores pequeños: ruedas iguales = máxima velocidad
-              //if (error > -0.12 && error < 0.12) error = 0.0;
-
               // controlador PD (periodo fijo de 16 ms, no hace falta dt)
               float derivative = 0.0;
               if (!pid_reset) {
@@ -222,8 +218,6 @@ static void TaskNavigation(void* pvParameters) {
 
               float v_now = v;
 
-              // en curva bajamos la velocidad: cuanto más lejos está la línea del centro, más lento
-              //v_now = v - V_CURVE * fabs(error);
               // en curva frenamos de golpe, pero al salir aceleramos poco a poco
               float v_target = v - V_CURVE * fabs(error);
               if (v_target < v_filtered) {
@@ -265,12 +259,10 @@ static void TaskNavigation(void* pvParameters) {
             // leemos los sensores infra rojos
             bool seen = line_detected();
             total_detections++;
-            // encendemos el led en base a si detectamos linea o no
-            //set_led(seen);
 
             if (seen) {
               line_detections += 1;
-              // la hemos encontrado: paramos la búsqueda
+              // la hemos encontrado, paramos la búsqueda
               send_esp(MSG_STOP_LINE_SEARCH);
               send_esp(MSG_LINE_FOUND);
               line_lost_sent = false;
@@ -294,7 +286,7 @@ static void TaskNavigation(void* pvParameters) {
             }
 
             // giramos sobre nosotros mismos hacia el último lado donde vimos la línea
-            // dir = 1 -> derecha (izquierda adelante, derecha atrás)
+            // dir = 1, derecha (izquierda adelante, derecha atrás)
             int dir = (last_error >= 0) ? 1 : -1;
             set_motors(dir * SEARCH_SPEED, -dir * SEARCH_SPEED);
 
@@ -306,7 +298,6 @@ static void TaskNavigation(void* pvParameters) {
             set_motors(0,0);
 
             // el LED sigue indicando si vemos la línea
-            //set_led(line_detected());
             set_led(!line_lost_sent);
 
             // dejamos que el coche termine de frenar antes de medir
@@ -315,7 +306,6 @@ static void TaskNavigation(void* pvParameters) {
             }
 
             // Medimos la distancia final con el coche ya parado
-            // (la tarea de ultrasonidos ya no mide en este estado, no hay conflicto)
             float distance = 0;
             for (uint8_t i = 0; i < 3 && distance <= 0; i++) {
               distance = measure_distance();
@@ -332,7 +322,7 @@ static void TaskNavigation(void* pvParameters) {
               percentage = 100.0 * line_detections / total_detections;
             }
 
-            // lo mandamos multiplicado por 100 (90.25 % -> 9025)
+            // lo mandamos multiplicado por 100
             send_esp(MSG_VISIBLE_LINE, (int16_t)round(percentage * 100.0));
             my_state = FINISHED;
 
@@ -364,9 +354,13 @@ static void TaskUltrasonic(void *pvParameters) {
         if (ultrasonic_enabled) {
             float distance = measure_distance();
 
-            // distance == 0 significa "sin eco": no hay nada delante
+            // distance == 0 significa "sin eco", no hay nada delante
             if (distance > 0) {
-                front_cm = (distance >= NO_OBSTACLE) ? NO_OBSTACLE - 1 : (uint8_t)distance;
+              if (distance >= NO_OBSTACLE) {
+                front_cm = NO_OBSTACLE - 1;
+              } else {
+                front_cm = (uint8_t)distance;
+              }
             } else {
                 front_cm = NO_OBSTACLE;
             }
@@ -399,15 +393,13 @@ static void TaskUltrasonic(void *pvParameters) {
 static void TaskCommunication(void *pvParameters) {
     TickType_t xLastWakeTime = xTaskGetTickCount();
 
-    // buffers 'static': viven en RAM global, no en la pila de la tarea
-    static char receiveBuffer[16];     // "{READY}" ocupa 7 + '\0'
+    // buffers 'static', viven en RAM global, no en la pila de la tarea
+    static char receiveBuffer[16];
     static SerialMessage outgoingMessage;
     uint8_t index = 0;
 
     while (1) {
         // RECIBIMOS mensajes del ESP32
-        // IMPORTANTE: no devolvemos (eco) lo que llega, el ESP32 lo leería como
-        // un mensaje más y publicaría basura en MQTT
         while (Serial.available() > 0) {
             char c = Serial.read();
             if (c == '{') {
@@ -435,7 +427,7 @@ static void TaskCommunication(void *pvParameters) {
             }
         }
 
-        // ENVIAMOS mensajes pendientes al ESP32: {ACCION} o {ACCION:valor}
+        // ENVIAMOS mensajes pendientes al ESP32, {ACCION} o {ACCION:valor}
         while (xQueueReceive(serialQueue, &outgoingMessage, 0) == pdPASS) {
             Serial.print('{');
             switch (outgoingMessage.type) {

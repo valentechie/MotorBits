@@ -2,13 +2,13 @@
 #include "Adafruit_MQTT.h"
 #include "Adafruit_MQTT_Client.h"
 #include "credentials.h"
-#include "esp_eap_client.h" // Use esp_eap_client.h instead,esp_wpa2.h
+#include "esp_eap_client.h" // esp_wpa2.h
 
 // Pines de Serial2 (comunicación con el Arduino UNO)
 #define RXD2 33
 #define TXD2 4
 
-const char* ssid = "eduroam"; // para probar en casa: ssid = HOME_SSID y cambiar el WiFi.begin de abajo
+const char* ssid = "eduroam";
 
 const char* MQTT_SERVER = "193.147.79.117";
 const int   MQTT_PORT   = 21883;
@@ -43,9 +43,8 @@ void connect_wifi() {
   Serial.println(ssid);
   WiFi.disconnect(true);
 
-  // eduroam (WPA2-Enterprise). En casa: comentar esta línea y descomentar la de HOME_PASS
+  // eduroam (WPA2-Enterprise)
   WiFi.begin(ssid, WPA2_AUTH_PEAP, EAP_IDENTITY, EAP_USERNAME, EAP_PASSWORD);
-  //WiFi.begin(ssid, HOME_PASS);
 
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -75,7 +74,6 @@ void connect_mqtt() {
 }
 
 // Función que monta la parte común de los mensajes, sin cerrar la llave
-// {"team_name":"MotorBits","id":"12","action":"XXX"
 String json_header(const String& action) {
   return "{\"team_name\":\"" + String(TEAM_NAME) + "\",\"id\":\"" + String(TEAM_ID) +
          "\",\"action\":\"" + action + "\"";
@@ -174,7 +172,7 @@ void read_arduino() {
       recvBuff = "";
     } else if (inMessage) {
       recvBuff += c;
-      if (recvBuff.length() > 100) {   // evita que crezca sin límite
+      if (recvBuff.length() > 100) { // evita que crezca sin límite
         inMessage = false;
         recvBuff = "";
       }
@@ -182,7 +180,7 @@ void read_arduino() {
   }
 }
 
-// ping cada 4s empezando en 0 -> time = 0, 4000, 8000...
+// ping cada 4s empezando en 0, time = 0, 4000, 8000...
 void send_ping() {
   if (lapRunning && millis() >= nextPing) {
     publish_int("PING", "time", millis() - lapStart);
@@ -219,8 +217,6 @@ void loop() {
   }
 
   // Mientras no haya vuelta en marcha, mandamos {READY} cada 2 s
-  // (si reseteamos el Arduino, vuelve a arrancar sin resetear el ESP32)
-  // (solo llegamos aquí con WiFi y MQTT conectados)
   if (!lapRunning && millis() - lastHandshake > 2000) {
     Serial2.print("{READY}");
     Serial.println(F("Start message sent to Arduino"));

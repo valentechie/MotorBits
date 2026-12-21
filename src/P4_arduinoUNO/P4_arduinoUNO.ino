@@ -2,7 +2,7 @@
 #include "ultrasonidos.h"
 #include "sensor_if.h"
 #include "motors.h"
-#include "led.h"   // aquí están Color(), detected_green() y not_detected()
+#include "led.h" // aquí están Color(), detected_green() y not_detected()
 // Para FreeRTOS
 #include "tareas.h"
 
