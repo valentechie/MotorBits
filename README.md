@@ -26,7 +26,7 @@ Nuestra solución reparte el trabajo entre dos placas: el Arduino UNO sigue la l
 
 | Antes | Al quitarle la parte de arriba |
 | :---: | :---: |
-| ![Robot con la cámara](./docs/robot_before.jpeg) | ![Robot sin la cámara](./docs/robot_after.jpeg) |
+| <img src="./docs/robot_before.jpeg" height="300" alt="Robot con la cámara"> | <img src="./docs/robot_after.jpeg" height="300" alt="Robot sin la cámara"> |
 
 > [!NOTE]
 > Le hemos quitado la parte de la cámara, que no usábamos, porque solo nos añadía peso. Además, tuvimos que sujetarla con dos cables porque se le salieron los tornillos, más info en [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
@@ -177,6 +177,8 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 **Implementación de FreeRTOS.** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo histéresis en la detección de línea.
 
 **Caída de tornillos.** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
+
+**Puerto de carga** Al tratar de cargar la batería del robot nos dimos cuenta que el puerto de carga estaba dañado, y que requería que lo colocásemos de cierta manera o lo agarrásemos durante la carga para que fuese efectiva.
 
 **Conectarlo desde casa.** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
 
