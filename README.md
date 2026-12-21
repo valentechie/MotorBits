@@ -75,7 +75,7 @@ Las tareas se comunican mediante dos colas: `eventQueue` lleva los eventos de in
 
 - **TaskNavigation (16 ms, prioridad 2).** Ejecuta la máquina de estados: infrarrojos, control PD, motores, LED, búsqueda de línea y parada. Se ejecuta cada tick, el periodo más corto posible, para que el coche avance muy poco entre correcciones. Al ser fijo, el PD no necesita calcular dt. Si se retrasara, el coche podría salirse de la línea.
 
-- **TaskUltrasonic (32 ms, prioridad 1).** Mide la distancia durante la navegación y la búsqueda para frenar progresivamente. Basta con medir cada dos ticks, porque la distancia cambia más despacio que la posición sobre la línea, y solo avisa del obstáculo tras varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para medir cuando las demás ya han terminado. Durante la medida se suspende el planificador para no falsear el tiempo del eco, pero la espera está limitada a 4 ms (unos 68 cm), así que la navegación nunca se retrasa más de eso.
+- **TaskUltrasonic (32 ms, prioridad 1).** Mide la distancia durante la navegación y la búsqueda para frenar progresivamente. Basta con medir cada dos ticks, porque la distancia cambia más despacio que la posición sobre la línea, y solo avisa del obstáculo tras varias lecturas seguidas para evitar falsos positivos. Tiene la prioridad más baja para medir cuando las demás ya han terminado. Durante la medida se suspende el planificador para no falsear el tiempo del eco, pero la espera está limitada a 12 ms (unos 205 cm), menos que el periodo de 16 ms de la navegación.
 
 - **TaskCommunication (16 ms, prioridad 3).** Gestiona la comunicación con el ESP32. A 9600 baudios llegan unos 16 bytes por periodo, muy por debajo de los 64 del búfer de recepción. Tiene la prioridad más alta porque trabaja muy poco en cada activación, así que apenas retrasa a las demás, y los mensajes salen pronto, lo que importa porque el ESP32 calcula el tiempo de vuelta al recibirlos.
 
@@ -95,11 +95,11 @@ La corrección se calcula con un **control PD**:
 corrección = KP * error + KD * (error - error_anterior)
 ```
 
-El término proporcional corrige según lo desviado que está el robot, y el derivativo reacciona a lo rápido que cambia el error, lo que amortigua las oscilaciones. La corrección se suma a la velocidad del lado izquierdo y se resta a la del derecho. Si algún motor supera el PWM máximo (255), ambos se escalan en la misma proporción. La velocidad base es 220 y se reduce al acercarse a un obstáculo.
+El término proporcional corrige según lo desviado que está el robot, y el derivativo reacciona a lo rápido que cambia el error, lo que amortigua las oscilaciones. La corrección se suma a la velocidad del lado izquierdo y se resta a la del derecho. Si algún motor supera el PWM máximo (255), ambos se escalan en la misma proporción. La velocidad base es 255. En las curvas se le resta hasta 60 (`V_CURVE`) según el error, y al salir se recupera poco a poco (`V_RECOVER`, 6 por periodo). También se reduce al acercarse a un obstáculo.
 
 | Parámetro | Valor final | Motivo |
 | --- | --- | --- |
-| Velocidad base | 255 | La velocidad máxima es 255, así que escogimos 220 para dejar margen a la corrección del KP |
+| Velocidad base | 255 | Es el PWM máximo. El margen para corregir viene de frenar en curva y de escalar ambos motores si alguno supera 255 |
 | KP | 180 | Con un KP mayor la corrección saturaba los motores y el coche temblaba |
 | KD | 400 | Con un KD más bajo, el coche se salía en las curvas |
 | Umbral | 500 | En las pruebas daba 40 sin línea y 955 con línea, así que elegimos un valor intermedio. |
@@ -112,9 +112,9 @@ En caso de que los sensores dejen de ver la línea, el robot mantiene durante un
 
 ## Detección de obstáculos
 
-El ultrasonido mide cada 32 ms. La espera del eco está limitada a 4 ms, lo que da un alcance de unos 68 cm y garantiza que la medida termina dentro del periodo.
+El ultrasonido mide cada 32 ms. La espera del eco está limitada a 12 ms, lo que da un alcance de unos 205 cm y permite que la medida termine dentro del periodo. Con 4 ms no detectaba el obstáculo a tiempo.
 
-A menos de 35 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 16 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
+A menos de 43 cm, el robot reduce progresivamente la velocidad. Para detenerse, exige dos lecturas seguidas a 12 cm o menos, lo que evita falsos positivos. Una vez parado, vuelve a medir y envía esa distancia en `OBSTACLE_DETECTED`.
 
 ## Comunicación serie ESP32 y Arduino
 
@@ -159,6 +159,8 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 
 ## Compilación y ejecución
 
+Librerías necesarias: `FastLED` y `Arduino_FreeRTOS` en el Arduino UNO, y `Adafruit MQTT Library` en el ESP32.
+
 1. Crear `P4_esp32/credentials.h` con las credenciales de eduroam (`EAP_IDENTITY`, `EAP_USERNAME`, `EAP_PASSWORD`). Este archivo está en [gitignore](.gitignore)
 
 2. En una terminal, suscribirse al topic para ver los mensajes que publica el coche:
@@ -176,14 +178,20 @@ El ESP32 publica en el servidor `193.147.79.117`, puerto `21883`, en el topic `/
 
 ## Problemas encontrados y soluciones
 
-- **Implementación de FreeRTOS:** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo histéresis en la detección de línea.
+- **Implementación de FreeRTOS:** Al principio FreeRTOS no llegaba a arrancar porque el UNO se quedaba sin RAM. Lo arreglamos haciendo más pequeños los mensajes de las colas. Como el tick es de 16 ms, todos los periodos de las tareas son múltiplos de 16. Después de migrar, el coche temblaba. Lo solucionamos pasando del PID a un PD con periodo fijo y añadiendo una tolerancia de 300 ms antes de dar la línea por perdida.
 
 - **Caída de tornillos:** Los tornillos que sujetaban la placa ESP32-CAM (AI Thinker) al soporte de la cámara se soltaron. Primero la atamos con cables, pero eso añadía peso arriba del coche, así que al final la quitamos de ahí y la colocamos en otra posición.
 
 - **Puerto de carga:** Al tratar de cargar la batería del robot nos dimos cuenta que el puerto de carga estaba dañado, y que requería que lo colocásemos de cierta manera o lo agarrásemos durante la carga para que fuese efectiva.
 
-- **Conectarlo desde casa:** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Usamos el hotspot del móvil en 2,4 GHz y añadimos `USE_EDUROAM` para cambiar de red sin tocar el código.
+- **Conectarlo desde casa:** El ESP32 no se conectaba a la WiFi de casa porque solo funciona en 2,4 GHz y la red era de 5 GHz. Para las pruebas en casa usamos el hotspot del móvil en 2,4 GHz. La versión final se conecta a eduroam.
 
+## Herramienta extra: MotorBits pitwall
 
-## Herramientas auxiliares
-**[MotorBits pitwall](https://github.com/valentechie/motorbits-pitwall)** se suscribe al topic del coche y muestra la vuelta en directo
+Durante las pruebas necesitábamos guardar los datos de cada vuelta y saber con qué valores de KP y KD la habíamos hecho, para poder comparar y seguir ajustando el coche. Por eso decidimos crear **[MotorBits pitwall](https://github.com/valentechie/motorbits-pitwall)**, un panel que se ejecuta en local, recibe los mensajes MQTT del coche y guarda cada vuelta con su KP y KD.
+
+Estas son algunas de las pruebas que hicimos:
+
+![Historial de pruebas en MotorBits pitwall](./docs/herramienta.png)
+
+Más información en su [repositorio](https://github.com/valentechie/motorbits-pitwall).
