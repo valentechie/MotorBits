@@ -26,14 +26,14 @@ static bool led_init = false;
 // Ultrasonidos
 #define TRIG_PIN 13
 #define ECHO_PIN 12
-#define ECHO_TIMEOUT_US 4000 // si no vuelve el eco en 4 ms -> nada delante (unos 68 cm)
+#define ECHO_TIMEOUT_US 12000 // si no vuelve el eco en 4 ms -> nada delante (unos 68 cm)
 const float V_SOUND_AIR = 0.0343;
 
-#define SLOW_DISTANCE 70 // empieza a frenar
-#define STOP_DISTANCE 40 // a esta distancia mandamos parar
+#define SLOW_DISTANCE 43 // empieza a frenar
+#define STOP_DISTANCE 12 // a esta distancia mandamos parar
 #define V_MIN 80 // velocidad mínima al frenar
 #define OBSTACLE_CONFIRM 2 // lecturas seguidas para confirmar obstáculo
-#define STOP_SETTLE 150 // ms que esperamos tras frenar antes de medir la distancia final
+#define STOP_SETTLE 100 // ms que esperamos tras frenar antes de medir la distancia final
 #define NO_OBSTACLE 255 // valor de front_cm cuando no hay nada delante
 
 float obstacle_distance = 0; // distancia final medida con el coche parado
@@ -74,9 +74,9 @@ unsigned long lostSince = 0;
 #define MAX_TIME 5000 // ms máximos buscando, luego paramos
 #define SEARCH_SPEED 110 // velocidad del giro de búsqueda
 
-#define V_CURVE 80 // velocidad que restamos con el error máximo
+#define V_CURVE 60 // velocidad que restamos con el error máximo
 
-#define V_RECOVER 4 // PWM que recupera cada 16 ms al salir de una curva
+#define V_RECOVER 6 // PWM que recupera cada 16 ms al salir de una curva
 float v_filtered = 255; // velocidad con la rampa de salida de curva
 
 
